@@ -2679,6 +2679,40 @@ def test_set_query_reports_reusable_syntax():
     assert "textwidth=33" in screen, f"Expected value query output: {screen[-500:]}"
     print("  PASS: set query reports reusable syntax")
 
+def test_set_settings_snapshots():
+    """:set lists overrides; :set all lists reusable values in a locked snapshot."""
+    from vigor.commands import OPTIONS
+    with tempfile.TemporaryDirectory() as d:
+        source = os.path.join(d, "source")
+        output = os.path.join(d, "settings")
+        with open(source, "w") as f:
+            f.write("original\n")
+        for command, prefix in (("set", ""), ("set all", ""),
+                                ("set", ":set wrap\r:set scrolloff=9\r:set readonly\r")):
+            keys = (prefix + ":" + command + "\rix\x1b:w " + output + "\r:qa!\r").encode()
+            screen, _, code = run_vig(keys, file_path=source)
+            assert code == 0 and "[RO]" in screen
+            with open(output) as f:
+                lines = f.read().splitlines()
+            settings = [line for line in lines if not line.startswith("#")]
+            if prefix:
+                assert settings == ["set wrap", "set scrolloff=9", "set readonly"], settings
+            elif command == "set":
+                assert settings == [] and "# All settings match built-in defaults" in lines
+            else:
+                expected = []
+                for name, (kind, _, default, _, _) in OPTIONS.items():
+                    value = (name if default else "no" + name) if kind == "bool" else f"{name}={default}"
+                    expected.append("set " + value)
+                assert settings == expected + ["set noreadonly"], settings
+            with open(source) as f:
+                assert f.read() == "original\n"
+        # Generated lines can be sourced; the listing lock is not the source value.
+        screen, _, code = run_vig(b":set all\r:source\r:set readonly?\r:qa\r", file_path=source)
+        assert code == 0 and "noreadonly" in screen
+    print("  PASS: settings snapshots list defaults/overrides and block edits")
+
+
 def test_source_current_buffer_sets_options():
     """:source interprets the current buffer as config."""
     path = write_temp("set number\nset textwidth=12\n")
@@ -6658,6 +6692,7 @@ def main():
             test_config_file_sets_options,
             test_config_discovery_and_overrides,
             test_set_query_reports_reusable_syntax,
+            test_set_settings_snapshots,
             test_source_current_buffer_sets_options,
             test_space_ec_edits_loaded_config_file,
             test_gf_opens_paths,

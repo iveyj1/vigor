@@ -635,7 +635,10 @@ class CommandMixin:
         elif cmd in ("k", "bdelete", "k!", "bdelete!"):
             self._delete_buffer(force=cmd.endswith("!"))
         elif cmd == "set":
-            self._exec_set(arg)
+            if not arg or arg == "all":
+                self._show_settings(arg == "all")
+            else:
+                self._exec_set(arg)
             self.mode = Mode.NORMAL
         elif cmd in ("source", "so"):
             if self._source_config_lines(self.buf.lines, self.buf.path or "[No Name]"):
@@ -1139,12 +1142,34 @@ class CommandMixin:
         else:
             self.msg = f'"{path}"'
 
+    @staticmethod
+    def _format_setting(name, kind, value):
+        return (name if value else "no" + name) if kind == "bool" else f"{name}={value}"
+
+    def _show_settings(self, all_options):
+        """Open a read-only snapshot, capturing values before changing buffers."""
+        lines = ["# All current settings" if all_options else "# Settings differing from built-in defaults"]
+        for name, (kind, attr, default, _, _) in OPTIONS.items():
+            value = getattr(self, attr)
+            if all_options or value != default:
+                lines.append("set " + self._format_setting(name, kind, value))
+        readonly = self.buffers[self.buf_idx].readonly
+        if all_options or readonly:
+            lines.append("set " + self._format_setting("readonly", "bool", readonly))
+        if len(lines) == 1:
+            lines.append("# All settings match built-in defaults")
+        bs = BufferState()
+        bs.buf.lines = lines
+        self._add_buffer(bs)
+        bs.readonly = True
+        self.msg = "Settings snapshot; :q closes"
+
     def _set_query_value(self, name, kind, attr):
         if name == "readonly":
             self.msg = "readonly" if self.buffers[self.buf_idx].readonly else "noreadonly"
             return
         value = getattr(self, attr)
-        self.msg = (name if value else "no" + name) if kind == "bool" else f"{name}={value}"
+        self.msg = self._format_setting(name, kind, value)
 
     def _exec_set(self, arg):
         """Handle :set <option> commands from the declarative option table."""

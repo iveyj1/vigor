@@ -160,6 +160,7 @@ While a `/` or `?` prompt is being typed, visible matches preview without moving
 | `:k` / `:bdelete` | delete buffer (`:k!` / `:bdelete!` discard unsaved changes); last nonempty buffer is replaced by a fresh unnamed buffer; last empty buffer is retained with a warning, even with `!` |
 | `:set readonly` / `:set noreadonly` | lock or unlock current buffer editing; write-as to another path also retargets and unlocks when writable |
 | `:set option?` | print the current value as reusable set syntax, e.g. `nowrap` or `textwidth=72` |
+| `:set` / `:set all` | open a read-only snapshot of settings differing from built-in defaults / all current settings; reusable `set ...` lines, including the originating buffer's `readonly`; `:q` closes |
 | `:make [args]` | run configured `makeprg` and capture merged output in quickfix |
 | `:qf !<cmd>` | run a generic diagnostic producer and capture output in quickfix |
 | `:rg [-C N \| -B N -A N] [--] <pattern> [path]` | run ripgrep with optional context into quickfix; filenames, line numbers, and columns are included |
