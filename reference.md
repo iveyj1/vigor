@@ -185,7 +185,7 @@ Use `:e --literal file*.txt` to open or create a literal wildcard filename. Ordi
 
 | Command | Action |
 |---------|--------|
-| `:set wrap` / `nowrap` | toggle line wrapping |
+| `:set wrap` / `nowrap` | toggle line wrapping (default on) |
 | `:set wrapcol[=<N>]` | wrap at most N content display columns; bare `wrapcol` uses the current cursor column; `0` uses terminal width |
 | `:set list` / `nolist` | show literal tabs as visible `›···` cells while preserving source tabs; Makefiles default to visible tabs |
 | `:set wordwrap` / `nowordwrap` | with wrap on, prefer approximate whitespace breakpoints over hard display-column cuts |
@@ -195,22 +195,22 @@ Use `:e --literal file*.txt` to open or create a literal wildcard filename. Ordi
 | `:set relativenumber` / `norelativenumber` | toggle relative line numbers |
 | `:set autoindent` / `noautoindent` | toggle autoindent |
 | `:set comment=<str>` | set comment prefix (default `#`) |
-| `:set scrolloff=<N>` | keep N-line vertical margin around cursor |
+| `:set scrolloff=<N>` | keep N-line vertical margin around cursor (default 5) |
 | `:set clipboard=osc52|auto|off` | clipboard copy mode (current default `auto`) |
 | `:set mouse=off|scroll|cursor|visual` | SGR mouse mode; wheel scrolls three rows, clicks position the cursor, and `visual` enables characterwise drag selection (`off` default) |
 | `:set yankflash=<ms>` | yank highlight duration in milliseconds (`0` disables) |
 | `:set delcopy` / `nodelcopy` | choose whether `d` updates the unnamed register; `yd` always does |
 | `:set rghidden` / `norghidden` | add ripgrep `-H` (show filenames), not `--hidden`; redundant for `:rg`, which always includes filenames |
-| `:set incscroll` / `noincscroll` | scroll incremental search to an offscreen match (default off); Esc/Ctrl-C restore viewport |
-| `:set hlsearch` / `nohlsearch` | highlight active search-regex matches (default off) |
+| `:set incscroll` / `noincscroll` | scroll incremental search to an offscreen match (default on); Esc/Ctrl-C restore viewport |
+| `:set hlsearch` / `nohlsearch` | highlight active search-regex matches (default on) |
 | `:set markdownfences` / `nomarkdownfences` | while `:md` is active in Markdown files, omit matched ``` or ~~~ opening/closing marker rows |
 | `:set autodetect` / `noautodetect` | enable or disable syntax and automatic Markdown recognition for subsequently opened buffers (default on) |
-| `:set saveversions=<N>` | retain 0–100 prior disk versions on explicit writes (`0` disables; default `0`) |
+| `:set saveversions=<N>` | retain 0–100 prior disk versions on explicit writes (`0` disables; default `5`) |
 | `:set protectdir=auto\|file\|PATH` | artifact storage: XDG state, adjacent files, or an explicit directory |
 | `:set autosave` / `noautosave` | toggle idle autosave for dirty named buffers (default off) |
 | `:set autosavedelay=<N>` | idle milliseconds after the last mutation before autosave (default 1000) |
-| `:set recovery` / `norecovery` | toggle panic snapshots for dirty named buffers under `protectdir` (default off) |
-| `:set recoverydelay=<N>` | idle milliseconds after the last mutation before writing a panic backup (default 1000) |
+| `:set recovery` / `norecovery` | toggle panic snapshots for dirty named buffers under `protectdir` (default on) |
+| `:set recoverydelay=<N>` | idle milliseconds after the last mutation before writing a panic backup (default 10000) |
 | `:set makeprg=<cmd>` | shell command used by `:make` (default `make`) |
 | `:set shelltimeout=<N>` | timeout in seconds for `:!`, `:read !`, and filters (positive integer; default `10`) |
 
@@ -311,6 +311,7 @@ Ctrl-P completes whitespace-delimited paths or paths inside an opening single/do
 - Autosave skips changed-on-disk files instead of overwriting them. Reloading or successfully saving resolves the warning; saving elsewhere preserves the external file.
 
 ### Startup Config
+- Built-in defaults enable wrap, wordwrap, wrapmove, list, number, relativenumber, hlsearch, incscroll, and recovery. Scrolloff is 5, yankflash is 400 ms, saveversions is 5, and recoverydelay is 10000 ms. Mouse, Markdown fence hiding, and autosave remain off; makeprg is `make`. `example-config` lists every startup option at its built-in default; missing config entries keep these values.
 - Unless `VIG_NO_CONFIG` is nonempty, vig reads `$XDG_CONFIG_HOME/vigor/config` (fallback `~/.config/vigor/config`). `~/.vigrc` is no longer read; move its settings to the canonical config.
 - `VIG_CONFIG=/path/to/file` reads only that file. A missing explicit file reports an error; an absent default config is allowed.
 - `<space>ec` edits the startup config file successfully read, if any.
@@ -327,7 +328,7 @@ Ctrl-P completes whitespace-delimited paths or paths inside an opening single/do
 - Startup first renders the editor, then overlays a horizontally centered rounded logo frame high on the screen. Input dismisses it and still executes; command-line file startup also dismisses it after two seconds.
 - Cursor shape: block (Normal/Visual), bar (Insert)
 - Single `write()` render — no flicker
-- Existing tab characters occupy four-column stops, shown as spaces normally or `›···` with `list` (enabled by default for Makefiles); cursor movement, wrapping, scrolling, and highlighting use those display columns
+- Existing tab characters occupy four-column stops, shown as `›···` by default (`list`), or spaces with `nolist` except in Makefiles; cursor movement, wrapping, scrolling, and highlighting use those display columns
 - The visible window horizontally scrolls in nowrap mode to keep the cursor visible
 - SIGWINCH-aware terminal resize
 - Ctrl-Z moves the terminal cursor to the bottom line, suspends vig, and restores raw mode when foregrounded

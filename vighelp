@@ -128,6 +128,10 @@ Nonempty VIG_NO_CONFIG disables loading. Missing default config is allowed.
 Installer leaves personal settings alone; dotfiles-managed symlinks work normally.
 
 OPTIONS (shown with available forms; defaults are in example-config)
+Defaults: wrap, wordwrap, wrapmove, list, number, relativenumber, hlsearch,
+incscroll, recovery; scrolloff=5, yankflash=400, saveversions=5,
+recoverydelay=10000. Mouse, fence hiding, autosave off; makeprg=make.
+Missing config entries retain built-in defaults.
 :set                read-only snapshot of settings differing from built-in defaults
 :set all            read-only snapshot of all current settings
 :set option?        show one current value in the message bar
@@ -136,7 +140,7 @@ Snapshots contain reusable set lines; readonly reflects the source buffer. :q cl
 :set option?        print current value as reusable set syntax
 :set wrap / :set nowrap
 :set wrapcol=N
-:set list / :set nolist        show tabs as ›··· (default for make)
+:set list / :set nolist        show tabs as ›··· (default on; always on for make)
 :set wordwrap / :set nowordwrap
 :set wrapmove / :set nowrapmove
 :set textwidth[=N]     gq hard-wrap width; wordwrap seeks words
@@ -150,7 +154,7 @@ Snapshots contain reusable set lines; readonly reflects the source buffer. :q cl
 :set yankflash=N
 :set delcopy / :set nodelcopy
 :set rghidden / :set norghidden   adds rg -H (filenames, not hidden files)
-:set incscroll / :set noincscroll   scroll to offscreen search preview (default off)
+:set incscroll / :set noincscroll   scroll to offscreen search preview (default on)
 :set hlsearch / :set nohlsearch
 :set markdownfences / :set nomarkdownfences
 :set autodetect / :set noautodetect

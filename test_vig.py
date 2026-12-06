@@ -136,6 +136,11 @@ def _collect_child(master, pid, output, deadline, exit_code=None):
     return -99
 
 
+# Explicit geometry for tests of unnumbered, literal, unwrapped display.
+PLAIN_LAYOUT = (b":set nonumber\r:set norelativenumber\r:set nolist\r"
+                b":set nowrap\r:set nowrapmove\r:set nowordwrap\r:set scrolloff=0\r")
+
+
 def run_vig(keys, file_path=None, file_paths=None, timeout=3.0, rows=24, cols=80,
             env=None, cwd=None, launcher=VIG):
     """Launch vigor in a PTY, send keys, and return screen, file, exit code."""
@@ -1091,7 +1096,7 @@ def test_wrap_long_line():
 def test_wrap_full_width_rows_do_not_clear_last_cell():
     """Full-width wrapped rows must not erase the boundary character."""
     path = write_temp("abcdefghijklmnopqrst\n")
-    screen, _, code = run_vig(b":set wrap\r:q\r", file_path=path, cols=10, rows=8)
+    screen, _, code = run_vig(PLAIN_LAYOUT + b":set wrap\r:q\r", file_path=path, cols=10, rows=8)
     os.unlink(path)
     frame = last_frame(screen)
     assert code == 0
@@ -1103,10 +1108,10 @@ def test_nowrap_truncates():
     """Without wrap, long lines are truncated."""
     long_line = "B" * 100 + "\n"
     path = write_temp(long_line)
-    screen, _, code = run_vig(b":q\r", file_path=path, cols=40)
+    screen, _, code = run_vig(PLAIN_LAYOUT + b":q\r", file_path=path, cols=40)
     os.unlink(path)
     assert code == 0
-    # Should see at most 40 B's per row
+    assert last_frame(screen).count("B") == 40, "nowrap must truncate at terminal width"
     print("  PASS: nowrap truncates")
 
 def test_wrap_cursor_position():
@@ -1162,7 +1167,7 @@ def test_wrapmove_crosses_logical_lines_symmetrically():
 def test_wrap_long_line_scrolls_within_line():
     """A wrapped line taller than the pane scrolls by display row to keep cursor visible."""
     path = write_temp("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ\n")
-    screen, _, code = run_vig(b":set wrap\r45l:q\r", file_path=path, cols=10, rows=6)
+    screen, _, code = run_vig(PLAIN_LAYOUT + b":set wrap\r45l:q\r", file_path=path, cols=10, rows=6)
     os.unlink(path)
     assert code == 0
     frame = last_frame(screen)
@@ -1175,7 +1180,7 @@ def test_wrap_long_line_scrolls_within_line():
 def test_set_number():
     """:set number shows absolute line numbers right-aligned in five columns."""
     path = write_temp("alpha\nbeta\ngamma\n")
-    keys = b":set number\r:q\r"
+    keys = b":set norelativenumber\r:set number\r:q\r"
     screen, _, code = run_vig(keys, file_path=path, cols=40)
     os.unlink(path)
     assert code == 0
@@ -1224,7 +1229,7 @@ def test_number_with_wrap():
     """:set number with :set wrap — only first wrapped row gets the line number."""
     long_line = "A" * 30 + "\nshort\n"
     path = write_temp(long_line)
-    keys = b":set wrap\r:set number\r:q\r"
+    keys = b":set norelativenumber\r:set wrap\r:set number\r:q\r"
     screen, _, code = run_vig(keys, file_path=path, cols=20)
     os.unlink(path)
     assert code == 0
@@ -2128,7 +2133,7 @@ def test_X_deletes_before():
 def test_space_w_toggles_wrap():
     """<space>w toggles wrap without changing wrapmove."""
     path = write_temp("abcdefghijk\n")
-    screen, _, code = run_vig(b" w w:q\r", file_path=path, cols=10, rows=6)
+    screen, _, code = run_vig(PLAIN_LAYOUT + b" w w:q\r", file_path=path, cols=10, rows=6)
     os.unlink(path)
     assert code == 0
     assert "wrap on" in screen and "wrap off" in screen
@@ -2571,7 +2576,7 @@ def test_edit_directory_shows_error_no_crash():
 def test_insert_long_line_hscrolls_at_right_edge():
     """In nowrap mode, the window scrolls left to keep cursor visible."""
     path = write_temp("")
-    screen, _, code = run_vig(b"iabcdefghijklmnopqrstuvwxyz\x1b:q!\r", file_path=path, cols=20)
+    screen, _, code = run_vig(PLAIN_LAYOUT + b"iabcdefghijklmnopqrstuvwxyz\x1b:q!\r", file_path=path, cols=20)
     os.unlink(path)
     assert code == 0
     frame = last_frame(screen)
@@ -2582,7 +2587,7 @@ def test_insert_long_line_hscrolls_at_right_edge():
 def test_hscroll_shifts_whole_window():
     """Horizontal scroll offset applies to all visible lines in nowrap mode."""
     path = write_temp("ABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz\n")
-    screen, _, code = run_vig(b"$j:q\r", file_path=path, cols=20)
+    screen, _, code = run_vig(PLAIN_LAYOUT + b"$j:q\r", file_path=path, cols=20)
     os.unlink(path)
     assert code == 0
     frame = last_frame(screen)
@@ -2627,8 +2632,11 @@ def test_config_file_sets_options():
         os.makedirs(os.path.dirname(cfg))
         with open(cfg, "w") as f:
             f.write("set number\nset relativenumber\nset scrolloff=2\n")
-        screen, _, code = run_vig(b":q\r", file_path=path, env={
+        screen, _, code = run_vig(b":set recoverydelay?\r:set makeprg?\r:set scrolloff?\r:q\r",
+                                  file_path=path, env={
             "HOME": home, "XDG_CONFIG_HOME": "", "VIG_CONFIG": "", "VIG_NO_CONFIG": ""})
+        assert "recoverydelay=10000" in screen and "makeprg=make" in screen
+        assert "scrolloff=2" in screen, "Explicit config values must override defaults"
     os.unlink(path)
     assert code == 0
     frame = last_frame(screen)
@@ -2688,7 +2696,7 @@ def test_set_settings_snapshots():
         with open(source, "w") as f:
             f.write("original\n")
         for command, prefix in (("set", ""), ("set all", ""),
-                                ("set", ":set wrap\r:set scrolloff=9\r:set readonly\r")):
+                                ("set", ":set nowrap\r:set scrolloff=9\r:set readonly\r")):
             keys = (prefix + ":" + command + "\rix\x1b:w " + output + "\r:qa!\r").encode()
             screen, _, code = run_vig(keys, file_path=source)
             assert code == 0 and "[RO]" in screen
@@ -2696,7 +2704,7 @@ def test_set_settings_snapshots():
                 lines = f.read().splitlines()
             settings = [line for line in lines if not line.startswith("#")]
             if prefix:
-                assert settings == ["set wrap", "set scrolloff=9", "set readonly"], settings
+                assert settings == ["set nowrap", "set scrolloff=9", "set readonly"], settings
             elif command == "set":
                 assert settings == [] and "# All settings match built-in defaults" in lines
             else:
@@ -2720,7 +2728,7 @@ def test_source_current_buffer_sets_options():
     os.unlink(path)
     assert code == 0
     assert "textwidth=12" in screen, f"Expected sourced textwidth: {screen[-500:]}"
-    assert "    1 set number" in last_frame(screen), "Expected sourced number option"
+    assert "1     set number" in last_frame(screen), "Expected sourced number option"
     print("  PASS: source current buffer sets options")
 
 def test_space_ec_edits_loaded_config_file():
@@ -2806,7 +2814,7 @@ def test_incremental_search_scroll():
     path = write_temp("start\n" + "filler\n" * 60 + "needle\n")
     try:
         for enabled in (False, True):
-            setting = b":set incscroll\r" if enabled else b""
+            setting = b":set incscroll\r" if enabled else b":set noincscroll\r"
             screen, _, code = run_vig(b":set number\r" + setting + b"/needle\x1b:q\r", file_path=path)
             assert code == 0
             plain = re.sub(r"\x1b\[[0-9;? ]*[A-Za-z]", "", screen)
@@ -3205,7 +3213,7 @@ def test_visual_block_partial_tabs():
     os.unlink(path)
     assert code == 0 and content == "\tAB\n\tCD\nZ  \n   \n", repr(content)
     path = make_file("\tAB\n")
-    screen, _, _ = run_vig(b":set wrap\r:set wrapcol=1\r\x162l", file_path=path, timeout=0.3)
+    screen, _, _ = run_vig(PLAIN_LAYOUT + b":set wrap\r:set wrapcol=1\r\x162l", file_path=path, timeout=0.3)
     os.unlink(path)
     assert "\x1b[3;1H\x1b[?25h" in last_frame(screen), "cursor must address a cell inside a wrapped tab"
     print("  PASS: block partial/full tabs, yank and paste tab boundaries")
@@ -3569,7 +3577,7 @@ def test_yd_deletes_and_copies_with_nodelcopy():
 def test_wrapmove_j_moves_display_row():
     """wrapmove makes j move by wrapped display rows."""
     path = write_temp("abcdefghijk\nzz\n")
-    _, content, code = run_vig(b":set wrap\r:set wrapmove\rjiX\x1b:wq\r", file_path=path, cols=10)
+    _, content, code = run_vig(PLAIN_LAYOUT + b":set wrap\r:set wrapmove\rjiX\x1b:wq\r", file_path=path, cols=10)
     os.unlink(path)
     assert code == 0
     assert content == "abcdefghijXk\nzz\n", f"Expected j to move to wrapped row: {content!r}"
@@ -3781,7 +3789,7 @@ def test_search_history_shared_by_slash_and_question():
 def test_help_opens_vighelp_buffer():
     """:help opens the executable-directory help buffer."""
     path = write_temp("source\n")
-    screen, _, code = run_vig(b":help\r/:set wrap\r/markdownfences\r:q\r:q\r", file_path=path)
+    screen, _, code = run_vig(PLAIN_LAYOUT + b":set nohlsearch\r:help\r/:set wrap\r/markdownfences\r:q\r:q\r", file_path=path)
     os.unlink(path)
     assert code == 0
     assert "VIGOR HELP" in screen and "KEY / COMMAND" in screen
@@ -3934,8 +3942,8 @@ def test_hlsearch_config_file():
 def test_ctrl_e_scrolls_down_and_ctrl_y_scrolls_up():
     """Ctrl-E/Ctrl-Y move the viewport by logical display rows in nowrap mode."""
     path = write_temp("\n".join(f"line {i}" for i in range(20)) + "\n")
-    down, _, code = run_vig(b"jjj\x05:q\r", file_path=path, rows=8, cols=30)
-    up, _, code2 = run_vig(b"jjjjjjjjj\x19:q\r", file_path=path, rows=8, cols=30)
+    down, _, code = run_vig(PLAIN_LAYOUT + b"jjj\x05:q\r", file_path=path, rows=8, cols=30)
+    up, _, code2 = run_vig(PLAIN_LAYOUT + b"jjjjjjjjj\x19:q\r", file_path=path, rows=8, cols=30)
     os.unlink(path)
     assert code == code2 == 0
     assert "line 1\x1b[K\r\nline 2" in last_frame(down), last_frame(down)[:300]
@@ -3946,7 +3954,7 @@ def test_ctrl_e_scrolls_down_and_ctrl_y_scrolls_up():
 def test_ctrl_e_scrolls_one_wrapped_display_row():
     """With wrap, Ctrl-E advances the viewport by one display row, not one logical line."""
     path = write_temp("abcdefghijklmnopqrstuvwxyz\nnext\n")
-    screen, _, code = run_vig(b":set wrap\r15l\x05:q\r", file_path=path, rows=8, cols=10)
+    screen, _, code = run_vig(PLAIN_LAYOUT + b":set wrap\r15l\x05:q\r", file_path=path, rows=8, cols=10)
     os.unlink(path)
     frame = last_frame(screen)
     assert code == 0
@@ -3968,7 +3976,7 @@ def test_space_unknown_combination_executes_normal_key():
 def test_search_result_is_centered():
     """Successful searches center their result when file boundaries permit."""
     path = write_temp("\n".join([f"line {i}" for i in range(10)] + ["needle"] + [f"line {i}" for i in range(11, 21)]) + "\n")
-    screen, _, code = run_vig(b"/needle\r:q\r", file_path=path, rows=10, cols=30)
+    screen, _, code = run_vig(PLAIN_LAYOUT + b"/needle\r:q\r", file_path=path, rows=10, cols=30)
     os.unlink(path)
     frame = last_frame(screen)
     assert code == 0
@@ -3981,7 +3989,7 @@ def test_wrapped_viewport_persists_across_buffers():
     """Per-buffer wrapped-row scroll position survives buffer switches."""
     p1 = write_temp("abcdefghijklmnopqrstuvwxyz\n")
     p2 = write_temp("other\n")
-    screen, _, code = run_vig(b":set wrap\r15l\x05 n N:qa\r", file_paths=[p1, p2], rows=8, cols=10)
+    screen, _, code = run_vig(PLAIN_LAYOUT + b":set wrap\r15l\x05 n N:qa\r", file_paths=[p1, p2], rows=8, cols=10)
     os.unlink(p1)
     os.unlink(p2)
     frame = last_frame(screen)
@@ -4058,7 +4066,7 @@ def test_cursor_after_insert_with_leading_tab():
     """Cursor uses expanded display columns after inserting to the right of a tab."""
     line = "\t{ MODKEY,                       XK_Return, spawn,          {.v = termcmd } },\n"
     path = write_temp(line)
-    screen, _, code = run_vig(b"lllllllllliX", file_path=path, timeout=1.0, cols=100)
+    screen, _, code = run_vig(PLAIN_LAYOUT + b"lllllllllliX", file_path=path, timeout=1.0, cols=100)
     os.unlink(path)
     frame = last_frame(screen)
     assert code == -99
@@ -4070,7 +4078,7 @@ def test_cursor_after_insert_with_leading_tab():
 def test_tabs_participate_in_wrap_and_eol_layout():
     """Expanded tabs determine wrapped rows and exact-width EOL placement."""
     path = write_temp("\tabcdef\n")
-    screen, _, code = run_vig(b":set wrap\r$:q\r", file_path=path, cols=10, rows=6)
+    screen, _, code = run_vig(PLAIN_LAYOUT + b":set wrap\r$:q\r", file_path=path, cols=10, rows=6)
     os.unlink(path)
     assert code == 0
     assert "    abcdef\r\n\x1b[K\r\n" in screen
@@ -4091,7 +4099,7 @@ def test_tab_display_columns_drive_sticky_vertical_motion():
 def test_tabbed_line_hscroll_uses_display_columns():
     """Horizontal scrolling slices the expanded display line and keeps EOL visible."""
     path = write_temp("\tabcdefghijklmnop\n")
-    screen, _, code = run_vig(b"$:q\r", file_path=path, cols=10, rows=6)
+    screen, _, code = run_vig(PLAIN_LAYOUT + b"$:q\r", file_path=path, cols=10, rows=6)
     os.unlink(path)
     frame = last_frame(screen)
     assert code == 0
@@ -4103,7 +4111,7 @@ def test_tabbed_line_hscroll_uses_display_columns():
 def test_tab_expansion_preserves_highlight_boundaries():
     """Visual selection highlights every display cell occupied by a tab."""
     path = write_temp("\tabc\n")
-    screen, _, code = run_vig(b"vl\x1b:q\r", file_path=path)
+    screen, _, code = run_vig(PLAIN_LAYOUT + b"vl\x1b:q\r", file_path=path)
     os.unlink(path)
     assert code == 0
     assert "\x1b[7m    \x1b[m" in screen, f"Expected four selected tab cells: {screen[-500:]!r}"
@@ -4550,7 +4558,7 @@ def test_word_search_and_hlsearch_use_smart_case():
 def test_wrapcol_wraps_at_configured_display_column():
     """A nonzero wrapcol wraps before the wider terminal boundary."""
     path = write_temp("abcdefghij\n")
-    screen, _, code = run_vig(b":set wrapcol=5\r:set wrap\r:q\r",
+    screen, _, code = run_vig(PLAIN_LAYOUT + b":set wrapcol=5\r:set wrap\r:q\r",
                               file_path=path, cols=20, rows=8)
     os.unlink(path)
     assert code == 0 and "wrapcol=5" in screen
@@ -4564,7 +4572,7 @@ def test_wrapcol_drives_wrapmove_and_respects_terminal_width():
     _, content, code1 = run_vig(b":set wrapcol=5\r:set wrap\r:set wrapmove\rjiX\x1b:wq\r",
                                 file_path=p1, cols=20)
     p2 = write_temp("abcdefghijkl\n")
-    screen, _, code2 = run_vig(b":set wrapcol=100\r:set wrap\r:q\r",
+    screen, _, code2 = run_vig(PLAIN_LAYOUT + b":set wrapcol=100\r:set wrap\r:q\r",
                                file_path=p2, cols=10, rows=8)
     os.unlink(p1)
     os.unlink(p2)
@@ -4580,7 +4588,7 @@ def test_wrapcol_validation_and_startup_config():
         cfg = os.path.join(d, "vigrc")
         open(path, "w").write("abcdefgh\n")
         open(cfg, "w").write("set wrap\nset wrapcol=4\n")
-        screen, _, code = run_vig(b":set wrapcol=-1\r:q\r", file_path=path,
+        screen, _, code = run_vig(b":set nonumber\r:set norelativenumber\r:set wrapcol=-1\r:q\r", file_path=path,
                                   cols=20, rows=8, env={"VIG_CONFIG": cfg})
     assert code == 0
     assert "abcd\x1b[K\r\nefgh" in screen
@@ -4591,7 +4599,7 @@ def test_wrapcol_validation_and_startup_config():
 def test_bare_wrapcol_uses_cursor_column():
     """Bare :set wrapcol uses the current 1-based display cursor column."""
     path = write_temp("abcdefghij\n")
-    screen, _, code = run_vig(b"llll:set wrapcol\r:set wrap\r:q\r",
+    screen, _, code = run_vig(PLAIN_LAYOUT + b"llll:set wrapcol\r:set wrap\r:q\r",
                               file_path=path, cols=20, rows=8)
     os.unlink(path)
     assert code == 0 and "wrapcol=5" in screen
@@ -4602,7 +4610,7 @@ def test_bare_wrapcol_uses_cursor_column():
 def test_wordwrap_prefers_whitespace_breaks():
     """wordwrap breaks approximate display rows at whitespace when available."""
     path = write_temp("one two three\n")
-    screen, _, code = run_vig(b":set wrapcol=10\r:set wrap\r:set wordwrap\r:q\r",
+    screen, _, code = run_vig(PLAIN_LAYOUT + b":set wrapcol=10\r:set wrap\r:set wordwrap\r:q\r",
                               file_path=path, cols=20, rows=8)
     os.unlink(path)
     frame = last_frame(screen)
@@ -4843,7 +4851,7 @@ def test_mouse_click_positions_cursor():
     """A left click maps its screen cell to a source position."""
     path = write_temp("abcde\nfghij\n")
     _, content, code = run_vig(
-        b":set mouse=cursor\r\x1b[<0;4;2MiX\x1b:wq\r", file_path=path,
+        PLAIN_LAYOUT + b":set mouse=cursor\r\x1b[<0;4;2MiX\x1b:wq\r", file_path=path,
     )
     os.unlink(path)
     assert code == 0 and content == "abcde\nfghXij\n"
@@ -4856,21 +4864,21 @@ def test_mouse_click_retains_insert_command_and_search_modes():
 
     path = write_temp(source)
     _, content, insert_code = run_vig(
-        b":set mouse=cursor\ri\x1b[<0;2;2MX\x1b:wq\r", file_path=path,
+        PLAIN_LAYOUT + b":set mouse=cursor\ri\x1b[<0;2;2MX\x1b:wq\r", file_path=path,
     )
     os.unlink(path)
     assert insert_code == 0 and content == "one\ntXwo\nthree\n"
 
     path = write_temp(source)
     _, _, command_code = run_vig(
-        b":set mouse=cursor\r:\x1b[<0;2;2Mq\r", file_path=path,
+        PLAIN_LAYOUT + b":set mouse=cursor\r:\x1b[<0;2;2Mq\r", file_path=path,
     )
     os.unlink(path)
     assert command_code == 0
 
     path = write_temp(source)
     _, content, search_code = run_vig(
-        b":set mouse=cursor\r/\x1b[<0;2;2Mthree\riX\x1b:wq\r", file_path=path,
+        PLAIN_LAYOUT + b":set mouse=cursor\r/\x1b[<0;2;2Mthree\riX\x1b:wq\r", file_path=path,
     )
     os.unlink(path)
     assert search_code == 0 and content.endswith("Xthree\n")
@@ -4881,7 +4889,7 @@ def test_mouse_click_uses_wrapped_and_gutter_layout():
     """Click mapping shares wrap and line-number gutter coordinates with rendering."""
     wrapped = write_temp("abcdefghijkl\n")
     _, wrapped_content, code1 = run_vig(
-        b":set mouse=cursor\r:set wrap\r\x1b[<0;2;2MiX\x1b:wq\r",
+        PLAIN_LAYOUT + b":set mouse=cursor\r:set wrap\r\x1b[<0;2;2MiX\x1b:wq\r",
         file_path=wrapped, cols=10, rows=6,
     )
     os.unlink(wrapped)
@@ -4914,7 +4922,7 @@ def test_mouse_click_ignores_status_and_message_rows():
 def test_mouse_drag_creates_visual_selection():
     """Left press and drag create a characterwise Visual selection."""
     path = write_temp("abcde\nfghij\n")
-    keys = (b":set clipboard=off\r:set mouse=visual\r"
+    keys = (PLAIN_LAYOUT + b":set clipboard=off\r:set mouse=visual\r"
             b"\x1b[<0;2;1M\x1b[<32;4;2M\x1b[<0;4;2md:wq\r")
     screen, content, code = run_vig(keys, file_path=path)
     os.unlink(path)
@@ -4926,7 +4934,7 @@ def test_mouse_drag_creates_visual_selection():
 def test_mouse_visual_drag_normalizes_reverse_selection():
     """Dragging backward produces the same normalized Visual range."""
     path = write_temp("abcde\nfghij\n")
-    keys = (b":set clipboard=off\r:set mouse=visual\r"
+    keys = (PLAIN_LAYOUT + b":set clipboard=off\r:set mouse=visual\r"
             b"\x1b[<0;4;2M\x1b[<32;2;1M\x1b[<0;2;1md:wq\r")
     _, content, code = run_vig(keys, file_path=path)
     os.unlink(path)
@@ -4937,7 +4945,7 @@ def test_mouse_visual_drag_normalizes_reverse_selection():
 def test_mouse_visual_click_without_drag_retains_mode():
     """A press/release without motion remains cursor positioning, not selection."""
     path = write_temp("one\ntwo\n")
-    keys = (b":set mouse=visual\ri"
+    keys = (PLAIN_LAYOUT + b":set mouse=visual\ri"
             b"\x1b[<0;2;2M\x1b[<0;2;2mX\x1b:wq\r")
     _, content, code = run_vig(keys, file_path=path)
     os.unlink(path)
@@ -4962,7 +4970,7 @@ def test_markdown_fence_rows_collapse_without_blanks():
     """Fence marker source rows occupy no Markdown display row."""
     source = "before\n```python\ncode\n```\nafter\n"
     path = write_named_temp(source, ".md")
-    screen, content, code = run_vig(b":set markdownfences\r:q\r", file_path=path)
+    screen, content, code = run_vig(PLAIN_LAYOUT + b":set markdownfences\r:q\r", file_path=path)
     os.unlink(path)
     plain = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", last_frame(screen))
     assert code == 0 and content == source
@@ -4987,7 +4995,7 @@ def test_collapsed_fences_preserve_source_line_numbers():
     """Consecutive display rows retain their original absolute source numbers."""
     path = write_named_temp("before\n```\ncode\n```\nafter\n", ".md")
     screen, _, code = run_vig(
-        b":set number\r:set markdownfences\r:q\r", file_path=path,
+        b":set norelativenumber\r:set number\r:set markdownfences\r:q\r", file_path=path,
     )
     os.unlink(path)
     plain = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", last_frame(screen))
@@ -5013,7 +5021,7 @@ def test_mouse_wheel_counts_collapsed_display_rows():
     source = "A\n```\nB\n```\nC\n```\nD\n```\nE\n"
     path = write_named_temp(source, ".md")
     screen, _, code = run_vig(
-        b":set mouse=scroll\r:set markdownfences\r\x1b[<65;1;1M:q\r",
+        PLAIN_LAYOUT + b":set mouse=scroll\r:set markdownfences\r\x1b[<65;1;1M:q\r",
         file_path=path, rows=4, cols=20,
     )
     os.unlink(path)
@@ -5026,7 +5034,7 @@ def test_wrapmove_skips_collapsed_fence_rows():
     """Displayed-row movement crosses directly between visible wrapped lines."""
     path = write_named_temp("abcdefghij\n```\nklmnopqrst\n", ".md")
     _, content, code = run_vig(
-        b":set markdownfences\r:set wrap\r:set wrapmove\rjjjiX\x1b:wq\r",
+        PLAIN_LAYOUT + b":set markdownfences\r:set wrap\r:set wrapmove\rjjjiX\x1b:wq\r",
         file_path=path, cols=5, rows=8,
     )
     os.unlink(path)
@@ -5647,7 +5655,12 @@ def test_recovery_options_validate_and_load_from_config():
 # ── Phase 73: config and in-editor help audit ──────────────────────────────
 
 def test_example_config_lists_all_runtime_defaults():
-    """The example contains each supported startup option exactly once at its default."""
+    """The example matches the agreed defaults and loads without errors."""
+    preferences = dict.fromkeys(("wrap", "wordwrap", "wrapmove", "list", "number",
+                                 "relativenumber", "hlsearch", "incscroll", "recovery"), True)
+    preferences.update(scrolloff=5, yankflash=400, saveversions=5, recoverydelay=10000,
+                       mouse="off", markdownfences=False, autosave=False, makeprg="make")
+    assert {name: OPTIONS[name][2] for name in preferences} == preferences
     expected = [
         "set " + (("" if default else "no") + name if kind == "bool" else f"{name}={default}")
         for name, (kind, _, default, _, _) in OPTIONS.items()
@@ -6288,7 +6301,7 @@ def test_gq_motion_and_undo_dot_repeat():
 def test_nowordwrap_gq_hard_splits_at_textwidth():
     """With nowordwrap, gq breaks at textwidth without seeking whitespace."""
     path = write_temp("alpha beta gamma delta\n")
-    _, content, code = run_vig(b":set textwidth=12\rgqq:wq\r", file_path=path)
+    _, content, code = run_vig(b":set nowordwrap\r:set textwidth=12\rgqq:wq\r", file_path=path)
     os.unlink(path)
     assert code == 0 and content == "alpha beta g\namma delta\n", content
     print("  PASS: nowordwrap gq hard-splits at textwidth")
