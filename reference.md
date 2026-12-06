@@ -310,9 +310,10 @@ Ctrl-P completes whitespace-delimited paths or paths inside an opening single/do
 - Autosave skips changed-on-disk files instead of overwriting them. Reloading or successfully saving resolves the warning; saving elsewhere preserves the external file.
 
 ### Startup Config
-- Unless `VIG_NO_CONFIG` is set, vig reads `~/.vigrc` then `$XDG_CONFIG_HOME/vig/config`.
-- `VIG_CONFIG=/path/to/file` reads only that file.
-- `<space>ec` edits the loaded effective config file: the explicit `VIG_CONFIG` file, or otherwise the highest-precedence default config file that existed at launch.
+- Unless `VIG_NO_CONFIG` is nonempty, vig reads `$XDG_CONFIG_HOME/vigor/config` (fallback `~/.config/vigor/config`). `~/.vigrc` is no longer read; move its settings to the canonical config.
+- `VIG_CONFIG=/path/to/file` reads only that file. A missing explicit file reports an error; an absent default config is allowed.
+- `<space>ec` edits the startup config file successfully read, if any.
+- `scripts/install` installs runtime files and help only; it does not create or overwrite preferences. Config files/directories may be symlinks managed by a dotfiles repository, without special editor or installer support.
 - `:mru` / `<space>em` shows up to 100 distinct existing files, most recently opened first, in a reusable read-only `[MRU]` buffer. Enter or `<space>o` opens the selected absolute path, reusing an existing buffer without discarding edits. History persists in `$XDG_STATE_HOME/vigor/mru` (default `~/.local/state/vigor/mru`). Startup and explicit opens update it; ordinary buffer switching does not. Help, common-files and MRU lists, and quickfix buffers are excluded. Missing files are omitted; newline-containing paths are not stored. Persistence is best-effort, with atomic file replacement; simultaneous writers may lose a concurrent update.
 - `:vigfiles` opens `VIGFILES`, or `$XDG_CONFIG_HOME/vigor/files` when unset. Blank lines and `#` comments are ignored for selection; relative entries resolve from the vigfiles directory, and missing selected files open as new buffers with a warning.
 - Lines are simple set-style options: `set number`, `relativenumber`, `scrolloff=3`, etc.

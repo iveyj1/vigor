@@ -2623,15 +2623,51 @@ def test_config_file_sets_options():
     """Startup config applies set-style options."""
     path = write_temp("alpha\nbeta\n")
     with tempfile.TemporaryDirectory() as home:
-        cfg = os.path.join(home, ".vigrc")
+        cfg = os.path.join(home, ".config", "vigor", "config")
+        os.makedirs(os.path.dirname(cfg))
         with open(cfg, "w") as f:
             f.write("set number\nset relativenumber\nset scrolloff=2\n")
-        screen, _, code = run_vig(b":q\r", file_path=path, env={"HOME": home, "VIG_NO_CONFIG": ""})
+        screen, _, code = run_vig(b":q\r", file_path=path, env={
+            "HOME": home, "XDG_CONFIG_HOME": "", "VIG_CONFIG": "", "VIG_NO_CONFIG": ""})
     os.unlink(path)
     assert code == 0
     frame = last_frame(screen)
     assert "1     alpha" in frame, f"Expected relative-number cursor layout: {frame[-500:]}"
     print("  PASS: config file sets options")
+
+def test_config_discovery_and_overrides():
+    """One default config, explicit overrides, missing files, and symlinks."""
+    with tempfile.TemporaryDirectory() as home:
+        xdg = os.path.join(home, "xdg")
+        os.makedirs(os.path.join(xdg, "vigor"))
+        stored = os.path.join(home, "shared-config")
+        with open(stored, "w") as f:
+            f.write("set textwidth=37\n")
+        config = os.path.join(xdg, "vigor", "config")
+        os.symlink(stored, config)
+        with open(os.path.join(home, ".vigrc"), "w") as f:
+            f.write("set wrapcol=19\n")
+        env = {"HOME": home, "XDG_CONFIG_HOME": xdg,
+               "VIG_CONFIG": "", "VIG_NO_CONFIG": ""}
+        keys = b":set textwidth?\r:set wrapcol?\r:q\r"
+        screen, _, code = run_vig(keys, env=env)
+        assert code == 0 and "textwidth=37" in screen and "wrapcol=0" in screen
+        explicit = os.path.join(home, "explicit")
+        with open(explicit, "w") as f:
+            f.write("set wrapcol=23\n")
+        screen, _, code = run_vig(keys, env={**env, "VIG_CONFIG": "~/explicit"})
+        assert code == 0 and "textwidth=0" in screen and "wrapcol=23" in screen
+        missing = os.path.join(home, "missing")
+        screen, _, code = run_vig(b":q\r", env={**env, "VIG_CONFIG": missing})
+        assert code == 0 and f"Config error {missing}: file not found" in screen
+        screen, _, code = run_vig(keys, env={**env, "VIG_NO_CONFIG": "1",
+                                           "VIG_CONFIG": missing})
+        assert code == 0 and "Config error" not in screen and "textwidth=0" in screen
+        os.unlink(config)
+        screen, _, code = run_vig(keys, env=env)
+        assert code == 0 and "Config error" not in screen and "wrapcol=0" in screen
+    print("  PASS: canonical config discovery and overrides")
+
 
 def test_set_query_reports_reusable_syntax():
     """:set name? reports the current option value as set syntax."""
@@ -6620,6 +6656,7 @@ def main():
             test_ctrl_c_q_force_quit_all,
             test_ctrl_c_ctrl_c_dirty_refuses,
             test_config_file_sets_options,
+            test_config_discovery_and_overrides,
             test_set_query_reports_reusable_syntax,
             test_source_current_buffer_sets_options,
             test_space_ec_edits_loaded_config_file,

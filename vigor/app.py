@@ -394,15 +394,12 @@ class Editor(CommandMixin, ModeMixin, EditingMixin, RenderMixin):
         self.rows = sz.lines - 2  # reserve 2 lines: status + command
 
     def _config_paths(self):
-        """Return config files to read, in increasing precedence."""
+        """Return the explicit or canonical startup config path."""
         explicit = os.environ.get("VIG_CONFIG")
         if explicit:
             return [os.path.expanduser(explicit)]
         xdg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
-        return [
-            os.path.expanduser("~/.vigrc"),
-            os.path.join(xdg, "vigor", "config"),
-        ]
+        return [os.path.join(xdg, "vigor", "config")]
 
     def _vigfiles_path(self):
         explicit = os.environ.get("VIGFILES")
@@ -428,7 +425,7 @@ class Editor(CommandMixin, ModeMixin, EditingMixin, RenderMixin):
         return ok
 
     def _load_config(self):
-        """Load startup settings from config files, tracking the last one used."""
+        """Load startup settings, tracking the file successfully read."""
         if os.environ.get("VIG_NO_CONFIG"):
             return
         for path in self._config_paths():
@@ -436,6 +433,8 @@ class Editor(CommandMixin, ModeMixin, EditingMixin, RenderMixin):
                 with open(path, "r") as f:
                     lines = f.readlines()
             except FileNotFoundError:
+                if os.environ.get("VIG_CONFIG"):
+                    self.msg = f"Config error {path}: file not found"
                 continue
             except OSError as e:
                 self.msg = f"Config error {path}: {e.strerror or str(e)}"

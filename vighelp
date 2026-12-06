@@ -120,6 +120,13 @@ DISK CHANGES
 Saving opens a dialog: o overwrite, r reload, s save elsewhere, c cancel.
 Enter/Esc/Ctrl-C cancel. Reload of unsaved edits requires y confirmation.
 
+STARTUP CONFIG
+$XDG_CONFIG_HOME/vigor/config (default ~/.config/vigor/config).
+~/.vigrc is no longer read; move its settings to the path above.
+VIG_CONFIG selects one explicit file; missing explicit files report an error.
+Nonempty VIG_NO_CONFIG disables loading. Missing default config is allowed.
+Installer leaves personal settings alone; dotfiles-managed symlinks work normally.
+
 OPTIONS (shown with available forms; defaults are in example-config)
 
 :set option?        print current value as reusable set syntax
