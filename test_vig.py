@@ -1605,6 +1605,30 @@ def test_autoindent_on_enter():
     assert lines[1] == "    world", f"Autoindent failed: {lines[1]!r}"
     print("  PASS: autoindent on enter")
 
+def test_autoindent_enter_inside_whitespace():
+    """Splitting within indentation never duplicates its remaining whitespace."""
+    for indent in ("    ", "\t\t", " \t  "):
+        for column in range(len(indent) + 1):
+            for suffix in ("hello", ""):
+                original = indent + suffix + "\n"
+                prefix = indent[:column]
+                motion = b"l" * column
+                for setting in (b"", b":set noautoindent\r"):
+                    path = write_temp(original)
+                    keys = setting + motion + b"i\r\r\x1b:wq\r"
+                    _, content, code = run_vig(keys, file_path=path)
+                    os.unlink(path)
+                    expected = (prefix + "\n" + prefix + "\n" + indent + suffix + "\n"
+                                if not setting else prefix + "\n\n" + indent[column:] + suffix + "\n")
+                    assert code == 0 and content == expected, (indent, column, suffix, content)
+    # Both splits form one Insert undo unit, and dot reproduces the literal edit.
+    path = write_temp("    one\n    two\n")
+    _, content, code = run_vig(b"lli\r\r\x1bu\x12G0ll.:wq\r", file_path=path)
+    os.unlink(path)
+    assert code == 0 and content == "  \n  \n    one\n  \n  \n    two\n", repr(content)
+    print("  PASS: Enter inside spaces/tabs preserves indent, undo, and dot")
+
+
 def test_autoindent_disabled():
     """:set noautoindent disables autoindent."""
     path = write_temp("    hello\n")
@@ -6585,6 +6609,7 @@ def main():
         ]),
         ("20", "Phase 20 — Autoindent", [
             test_autoindent_on_enter,
+            test_autoindent_enter_inside_whitespace,
             test_autoindent_disabled,
         ]),
         ("21", "Phase 21 — % Bracket Match", [

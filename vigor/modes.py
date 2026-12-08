@@ -637,7 +637,7 @@ class ModeMixin:
             self.buf.lines[self.cy] = line[:self.cx]
             indent = ""
             if self.opt_autoindent:
-                indent = line[:len(line) - len(line.lstrip())]
+                indent = line[:min(self.cx, len(line) - len(line.lstrip()))]
             self.buf.lines.insert(self.cy + 1, indent + line[self.cx:])
             self.cy += 1
             self.cx = len(indent)

@@ -25,7 +25,7 @@ The project goal is a practical editor that remains inspectable despite a featur
 - `vigor/__main__.py` — `python3 -m vigor` entry point
 - `vighelp` — concise in-editor command and option help opened by `:help`
 - `example-config` — every supported startup option shown at its runtime default
-- `test_vig.py` — PTY-based smoke tests and focused layout checks (plain asserts, no framework, 458 test functions)
+- `test_vig.py` — PTY-based smoke tests and focused layout checks (plain asserts, no framework, 459 test functions)
 - `AGENTS.md` — current requirements, architecture, and contributor guidance
 - `reference.md` — full command reference
 - `tutor` — exercise-driven vigor tutorial, opened with `vig tutor`
@@ -192,7 +192,7 @@ vigor is vi-inspired, not vi-compatible. These differences are intentional:
 
 **Indent / Dedent** — `>>` adds 4 spaces to the start of `n` lines. `<<` removes up to 4 leading spaces. Both accept a count prefix. `>` / `<` combine with motions and text objects and act linewise over touched logical lines. In either Visual mode, one `>` / `<` applies to every selected logical line and returns to Normal mode.
 
-**Autoindent** — when `opt_autoindent` is True (default), Enter in Insert mode copies the leading whitespace from the current line to the new line. Also applies to `o`/`O` (open line below/above).
+**Autoindent** — when `opt_autoindent` is True (default), Enter in Insert mode copies the current line's leading whitespace before the cursor to the new line. Splitting inside indentation retains the whitespace after the cursor without duplicating it, so repeated Enter does not grow indentation. Also applies to `o`/`O` (open line below/above).
 
 **Comment toggle** — `gcc` toggles line comments for `n` lines using `opt_comment` (default `#`). `_toggle_comment` checks whether all non-empty lines in the range are already commented; if so, it removes the comment prefix, otherwise adds it. `gc` also works in Visual mode. The comment character is configurable via `:set comment=X`.
 
@@ -240,7 +240,7 @@ vigor is vi-inspired, not vi-compatible. These differences are intentional:
 
 **Assertions** — tests check exit code, file contents after `:wq`, and screen output for markers like reverse video escapes, filenames, or tilde rows. Screen output is decoded as UTF-8 with replacement.
 
-**Coverage** — 458 test functions organized into 88 phase groups (selectors 1–89, with retired phase 16 absent), covering scaffold, editing, motions, visual mode, ex commands, wrapping, line numbers, undo/redo, operators, text objects, comments, dot repeat, shell/read commands, multi-buffer behavior, path handling, scrolloff, clipboard modes, small command/edit fixes, quit aliases, startup config, ripgrep quickfix, completion/history, splash, help, fzf ripgrep selection, syntax highlighting, initial-buffer replacement, search polish, Markdown presentation, and recent polish. Run with `python3 test_vig.py`.
+**Coverage** — 459 test functions organized into 88 phase groups (selectors 1–89, with retired phase 16 absent), covering scaffold, editing, motions, visual mode, ex commands, wrapping, line numbers, undo/redo, operators, text objects, comments, dot repeat, shell/read commands, multi-buffer behavior, path handling, scrolloff, clipboard modes, small command/edit fixes, quit aliases, startup config, ripgrep quickfix, completion/history, splash, help, fzf ripgrep selection, syntax highlighting, initial-buffer replacement, search polish, Markdown presentation, and recent polish. Run with `python3 test_vig.py`.
 
 ### Workflow for AI Agents
 

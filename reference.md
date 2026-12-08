@@ -291,7 +291,7 @@ Ctrl-P completes whitespace-delimited paths or paths inside an opening single/do
 | Tab | insert spaces to the next 4-column tab stop; Makefile buffers insert a literal tab |
 | Ctrl-V Tab | insert a literal tab character |
 | Ctrl-P | complete the path immediately before the cursor; bare prefixes use cwd |
-| Enter | split line (copies indent if autoindent) |
+| Enter | split line (with autoindent, copies leading whitespace before the cursor; splitting inside indentation does not duplicate the remaining whitespace) |
 | Backspace | delete char / join with previous line |
 | Delete | delete char at cursor |
 | Arrow keys | move cursor |
